@@ -1,0 +1,33 @@
+{
+  "name": "crm-backend",
+  "version": "1.0.0",
+  "description": "Backend API for B2 - CRM and Service Management Dashboard",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "db:init": "node database/init-db.js",
+    "test": "node tests/verify-foundation.js && node tests/verify-customer-api.js && node tests/verify-service-request-api.js && node tests/verify-dashboard-api.js",
+    "test:customers": "node tests/verify-customer-api.js",
+    "test:requests": "node tests/verify-service-request-api.js",
+    "test:dashboard": "node tests/verify-dashboard-api.js"
+  },
+  "keywords": [
+    "crm",
+    "service-management",
+    "express",
+    "postgres"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}

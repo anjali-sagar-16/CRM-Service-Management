@@ -1,0 +1,130 @@
+:root {
+  /* ==============================================================================
+     Surface & Background Colors
+     ============================================================================== */
+  --sidebar-bg: #090e1a;          /* Deep rich obsidian navy */
+  --sidebar-surface: #0f172a;     /* Deep slate surface */
+  --sidebar-hover: #1e293b;       /* Charcoal slate on hover */
+  --sidebar-active: #1e293b;
+  --sidebar-border: rgba(255, 255, 255, 0.07);
+  --sidebar-text: #94a3b8;        /* Slate text */
+  --sidebar-text-active: #ffffff;
+  
+  --bg-app: #f4f6f9;              /* Light neutral SaaS page canvas */
+  --bg-card: #ffffff;             /* Elevated crisp white card */
+  --bg-card-subtle: #f8fafc;
+  --bg-input: #ffffff;
+  
+  --border-subtle: #e2e8f0;       /* Restrained modern borders */
+  --border-light: #f1f5f9;
+  --border-focus: #3b82f6;
+  
+  /* ==============================================================================
+     Typography & Text Hierarchy
+     ============================================================================== */
+  --text-main: #0f172a;           /* Deep dark slate */
+  --text-secondary: #334155;      /* Slate grey */
+  --text-muted: #64748b;          /* Soft slate */
+  --text-dim: #94a3b8;            /* Placeholder / dim */
+  --text-inverse: #ffffff;
+  
+  /* ==============================================================================
+     Primary & Accent Colors
+     ============================================================================== */
+  --accent-primary: #2563eb;      /* Enterprise Cobalt */
+  --accent-primary-hover: #1d4ed8;
+  --accent-primary-light: #eff6ff;
+  --accent-teal: #0d9488;
+  --accent-teal-light: #f0fdfa;
+  --accent-danger: #ef4444;
+  --accent-danger-light: #fef2f2;
+  
+  /* ==============================================================================
+     Muted, Consistent Status Palette
+     ============================================================================== */
+  --status-pending-bg: #fffbeb;
+  --status-pending-text: #b45309;
+  --status-pending-border: #fde68a;
+  
+  --status-progress-bg: #eff6ff;
+  --status-progress-text: #1d4ed8;
+  --status-progress-border: #bfdbfe;
+  
+  --status-completed-bg: #ecfdf5;
+  --status-completed-text: #047857;
+  --status-completed-border: #a7f3d0;
+  
+  --status-overdue-bg: #fef2f2;
+  --status-overdue-text: #b91c1c;
+  --status-overdue-border: #fecaca;
+
+  /* Priority Urgency Colors */
+  --priority-low-bg: #f8fafc;
+  --priority-low-text: #475569;
+  --priority-low-border: #e2e8f0;
+
+  --priority-medium-bg: #f0f9ff;
+  --priority-medium-text: #0369a1;
+  --priority-medium-border: #bae6fd;
+
+  --priority-high-bg: #fff7ed;
+  --priority-high-text: #c2410c;
+  --priority-high-border: #fed7aa;
+
+  --priority-critical-bg: #fef2f2;
+  --priority-critical-text: #b91c1c;
+  --priority-critical-border: #fecaca;
+  
+  /* ==============================================================================
+     Layout Dimensions & Geometry
+     ============================================================================== */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --sidebar-width: 260px;
+  --header-height: 70px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  
+  /* ==============================================================================
+     Multi-Layer Elevation Shadows
+     ============================================================================== */
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.03);
+  --shadow-card: 0 1px 4px 0 rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.03);
+  --shadow-md: 0 4px 8px -2px rgba(0, 0, 0, 0.06), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 10px 20px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.03);
+  --shadow-modal: 0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+input, select, textarea {
+  font-family: inherit;
+}
