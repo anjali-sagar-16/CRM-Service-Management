@@ -5,12 +5,15 @@ import {
   UserIcon,
   CalendarIcon,
   AlertTriangleIcon,
+  WrenchIcon,
 } from '../common/Icons';
 import {
   createServiceRequest,
   updateServiceRequest,
   fetchCustomers,
+  fetchTechnicians,
 } from '../../services/api';
+import { calculatePriority } from '../../utils/priorityCalculator';
 
 function isoToDateTimeLocal(isoString) {
   if (!isoString) return '';
@@ -27,22 +30,54 @@ function isoToDateTimeLocal(isoString) {
 
 export default function ServiceRequestModal({ isOpen, ticket, onClose, onSuccess }) {
   const isEdit = Boolean(ticket?.id);
+  const initialImpact = ticket?.impact || 'Medium';
+  const initialUrgency = ticket?.urgency || 'Medium';
 
   const [formData, setFormData] = useState(() => ({
     customer_id: ticket?.customer_id ? String(ticket.customer_id) : '',
+    technician_id: ticket?.technician_id ? String(ticket.technician_id) : '',
     title: ticket?.title || '',
     description: ticket?.description || '',
     status: ticket?.status || 'Pending',
-    priority: ticket?.priority || 'Medium',
+    impact: initialImpact,
+    urgency: initialUrgency,
+    priority: calculatePriority(initialImpact, initialUrgency),
     due_date: isoToDateTimeLocal(ticket?.due_date),
     activity_note: '',
   }));
 
   const [customerOptions, setCustomerOptions] = useState([]);
   const [loadingCustomers, setLoadingCustomers] = useState(!isEdit);
+  const [technicianOptions, setTechnicianOptions] = useState([]);
+  const [loadingTechnicians, setLoadingTechnicians] = useState(true);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState(null);
+
+  // Load registered technicians
+  useEffect(() => {
+    let ignore = false;
+    async function loadTechs() {
+      try {
+        const data = await fetchTechnicians();
+        if (!ignore) {
+          setTechnicianOptions(data || []);
+        }
+      } catch {
+        if (!ignore) {
+          setTechnicianOptions([]);
+        }
+      } finally {
+        if (!ignore) {
+          setLoadingTechnicians(false);
+        }
+      }
+    }
+    loadTechs();
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   // Load real customer list for create dropdown
   useEffect(() => {
@@ -91,7 +126,15 @@ export default function ServiceRequestModal({ isOpen, ticket, onClose, onSuccess
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    setFormData((prev) => {
+      const updated = { ...prev, [name]: value };
+      if (name === 'impact' || name === 'urgency') {
+        const nextImpact = name === 'impact' ? value : prev.impact;
+        const nextUrgency = name === 'urgency' ? value : prev.urgency;
+        updated.priority = calculatePriority(nextImpact, nextUrgency);
+      }
+      return updated;
+    });
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: null }));
     }
@@ -128,6 +171,10 @@ export default function ServiceRequestModal({ isOpen, ticket, onClose, onSuccess
       ? new Date(formData.due_date).toISOString()
       : null;
 
+    const techIdVal = formData.technician_id && formData.technician_id !== ''
+      ? parseInt(formData.technician_id, 10)
+      : null;
+
     try {
       let result;
       if (isEdit) {
@@ -136,7 +183,10 @@ export default function ServiceRequestModal({ isOpen, ticket, onClose, onSuccess
           description: formData.description.trim(),
           status: formData.status,
           priority: formData.priority,
+          impact: formData.impact,
+          urgency: formData.urgency,
           due_date: dueIso,
+          technician_id: techIdVal,
         };
         if (formData.activity_note && formData.activity_note.trim().length > 0) {
           payload.activity_note = formData.activity_note.trim();
@@ -148,8 +198,11 @@ export default function ServiceRequestModal({ isOpen, ticket, onClose, onSuccess
           title: formData.title.trim(),
           description: formData.description.trim(),
           priority: formData.priority,
+          impact: formData.impact,
+          urgency: formData.urgency,
           status: formData.status,
           due_date: dueIso,
+          technician_id: techIdVal,
         };
         result = await createServiceRequest(payload);
       }
@@ -308,31 +361,74 @@ export default function ServiceRequestModal({ isOpen, ticket, onClose, onSuccess
             )}
           </div>
 
-          {/* Two-Column Grid: Priority & Status / Due Date */}
+          {/* Two-Column Grid: Impact & Urgency */}
           <div className="form-row">
-            {/* Priority */}
-            <div className={`form-group ${errors.priority ? 'form-group--error' : ''}`}>
-              <label htmlFor="sr-priority" className="form-label">
-                Priority Level
+            {/* Impact */}
+            <div className={`form-group ${errors.impact ? 'form-group--error' : ''}`}>
+              <label htmlFor="sr-impact" className="form-label">
+                Business Impact
               </label>
               <div className="input-wrapper">
                 <select
-                  id="sr-priority"
-                  name="priority"
+                  id="sr-impact"
+                  name="impact"
                   className="form-input form-select"
-                  value={formData.priority}
+                  value={formData.impact}
                   onChange={handleChange}
                   disabled={submitting}
                 >
-                  <option value="Low">Low</option>
-                  <option value="Medium">Medium</option>
-                  <option value="High">High</option>
-                  <option value="Critical">Critical</option>
+                  <option value="Low">Low — Isolated / Minimal user disruption</option>
+                  <option value="Medium">Medium — Partial degradation / Single team</option>
+                  <option value="High">High — Critical service disruption / Organization-wide</option>
                 </select>
               </div>
-              {errors.priority && (
-                <span className="field-error-text">{errors.priority}</span>
+              {errors.impact && (
+                <span className="field-error-text">{errors.impact}</span>
               )}
+            </div>
+
+            {/* Urgency */}
+            <div className={`form-group ${errors.urgency ? 'form-group--error' : ''}`}>
+              <label htmlFor="sr-urgency" className="form-label">
+                Operational Urgency
+              </label>
+              <div className="input-wrapper">
+                <select
+                  id="sr-urgency"
+                  name="urgency"
+                  className="form-input form-select"
+                  value={formData.urgency}
+                  onChange={handleChange}
+                  disabled={submitting}
+                >
+                  <option value="Low">Low — Can be scheduled in normal cycle</option>
+                  <option value="Medium">Medium — Prompt resolution needed within standard SLA</option>
+                  <option value="High">High — Immediate engineer intervention required</option>
+                </select>
+              </div>
+              {errors.urgency && (
+                <span className="field-error-text">{errors.urgency}</span>
+              )}
+            </div>
+          </div>
+
+          {/* Two-Column Grid: Calculated Priority (Auto-Derived) & Lifecycle Status */}
+          <div className="form-row">
+            {/* Calculated Priority */}
+            <div className="form-group">
+              <label className="form-label">
+                Calculated Priority <span className="auto-tag">(Auto-Derived)</span>
+              </label>
+              <div className="input-wrapper input-wrapper--readonly input-wrapper--priority-display">
+                <div className="calculated-priority-display">
+                  <span className={`priority-pill priority-pill--${formData.priority.toLowerCase()}`}>
+                    <span>{formData.priority}</span>
+                  </span>
+                  <span className="priority-calc-formula">
+                    {formData.impact} Impact &times; {formData.urgency} Urgency
+                  </span>
+                </div>
+              </div>
             </div>
 
             {/* Status (In edit mode selectable; in create mode default Pending) */}
@@ -358,26 +454,59 @@ export default function ServiceRequestModal({ isOpen, ticket, onClose, onSuccess
             </div>
           </div>
 
-          {/* Due Date (Optional) */}
-          <div className={`form-group ${errors.due_date ? 'form-group--error' : ''}`}>
-            <label htmlFor="sr-due-date" className="form-label">
-              Target Resolution Due Date <span className="optional-tag">(Optional)</span>
-            </label>
-            <div className="input-wrapper">
-              <span className="input-icon">
-                <CalendarIcon />
-              </span>
-              <input
-                id="sr-due-date"
-                name="due_date"
-                type="datetime-local"
-                className="form-input"
-                value={formData.due_date}
-                onChange={handleChange}
-                disabled={submitting}
-              />
+          {/* Two-Column Grid: Due Date & Assigned Technician */}
+          <div className="form-row">
+            {/* Due Date (Optional) */}
+            <div className={`form-group ${errors.due_date ? 'form-group--error' : ''}`}>
+              <label htmlFor="sr-due-date" className="form-label">
+                Target Due Date <span className="optional-tag">(Optional)</span>
+              </label>
+              <div className="input-wrapper">
+                <span className="input-icon">
+                  <CalendarIcon />
+                </span>
+                <input
+                  id="sr-due-date"
+                  name="due_date"
+                  type="datetime-local"
+                  className="form-input"
+                  value={formData.due_date}
+                  onChange={handleChange}
+                  disabled={submitting}
+                />
+              </div>
+              {errors.due_date && <span className="field-error-text">{errors.due_date}</span>}
             </div>
-            {errors.due_date && <span className="field-error-text">{errors.due_date}</span>}
+
+            {/* Assigned Technician (Optional) */}
+            <div className={`form-group ${errors.technician_id ? 'form-group--error' : ''}`}>
+              <label htmlFor="sr-technician" className="form-label">
+                Assigned Technician <span className="optional-tag">(Optional)</span>
+              </label>
+              <div className="input-wrapper">
+                <span className="input-icon">
+                  <WrenchIcon />
+                </span>
+                <select
+                  id="sr-technician"
+                  name="technician_id"
+                  className="form-input form-select"
+                  value={formData.technician_id}
+                  onChange={handleChange}
+                  disabled={submitting || loadingTechnicians}
+                >
+                  <option value="">Unassigned</option>
+                  {technicianOptions.map((tech) => (
+                    <option key={tech.id} value={tech.id}>
+                      {tech.name} ({tech.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {errors.technician_id && (
+                <span className="field-error-text">{errors.technician_id}</span>
+              )}
+            </div>
           </div>
 
           {/* Optional Activity Note on Status Change (Edit mode) */}

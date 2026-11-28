@@ -93,7 +93,10 @@ export default function ServiceHistoryModal({ isOpen, ticket, onClose }) {
             </h2>
             <p className="modal-subtitle">
               Chronological log of status transitions and activity notes for{' '}
-              <strong>"{ticket.title}"</strong>
+              <strong>"{ticket.title}"</strong> &bull; Priority:{' '}
+              <span className="font-semibold">{ticket.priority}</span>{' '}
+              ({ticket.impact || 'Medium'} &times; {ticket.urgency || 'Medium'}) &bull; Assigned:{' '}
+              <span className="font-semibold">{ticket.technician_name || 'Unassigned'}</span>
             </p>
           </div>
           <button

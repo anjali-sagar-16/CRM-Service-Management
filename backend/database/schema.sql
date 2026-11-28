@@ -96,7 +96,10 @@ CREATE TABLE IF NOT EXISTS service_requests (
     description TEXT NOT NULL,
     status VARCHAR(50) NOT NULL DEFAULT 'Pending',
     priority VARCHAR(50) NOT NULL DEFAULT 'Medium',
+    impact VARCHAR(20) NOT NULL DEFAULT 'Medium',
+    urgency VARCHAR(20) NOT NULL DEFAULT 'Medium',
     due_date TIMESTAMPTZ NULL, -- Optional target completion or SLA deadline
+    technician_id BIGINT NULL, -- Optional assigned field technician or service agent
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -110,6 +113,14 @@ CREATE TABLE IF NOT EXISTS service_requests (
         ON DELETE RESTRICT
         ON UPDATE CASCADE,
 
+    -- Foreign Key Constraint for Technician Assignment
+    -- ON DELETE SET NULL: If a technician is removed, requests remain in the system as Unassigned.
+    CONSTRAINT fk_service_requests_technician
+        FOREIGN KEY (technician_id)
+        REFERENCES technicians(id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE,
+
     -- Allowed Status Values
     CONSTRAINT chk_service_requests_status
         CHECK (status IN ('Pending', 'In Progress', 'Completed')),
@@ -117,6 +128,14 @@ CREATE TABLE IF NOT EXISTS service_requests (
     -- Allowed Priority Values
     CONSTRAINT chk_service_requests_priority
         CHECK (priority IN ('Low', 'Medium', 'High', 'Critical')),
+
+    -- Allowed Impact Values
+    CONSTRAINT chk_service_requests_impact
+        CHECK (impact IN ('Low', 'Medium', 'High')),
+
+    -- Allowed Urgency Values
+    CONSTRAINT chk_service_requests_urgency
+        CHECK (urgency IN ('Low', 'Medium', 'High')),
 
     -- Data integrity: Ensure non-empty titles
     CONSTRAINT chk_service_requests_title_not_empty
@@ -130,7 +149,10 @@ COMMENT ON COLUMN service_requests.title IS 'Concise summary of the service issu
 COMMENT ON COLUMN service_requests.description IS 'Detailed issue description, symptoms, and environment notes';
 COMMENT ON COLUMN service_requests.status IS 'Current ticket lifecycle stage: Pending, In Progress, Completed';
 COMMENT ON COLUMN service_requests.priority IS 'Urgency classification: Low, Medium, High, Critical';
+COMMENT ON COLUMN service_requests.impact IS 'Business impact severity: Low, Medium, High';
+COMMENT ON COLUMN service_requests.urgency IS 'Operational urgency timeframe: Low, Medium, High';
 COMMENT ON COLUMN service_requests.due_date IS 'Optional target completion or SLA deadline';
+COMMENT ON COLUMN service_requests.technician_id IS 'Optional foreign key referencing assigned technician';
 COMMENT ON COLUMN service_requests.created_at IS 'Timestamp when the ticket was submitted';
 COMMENT ON COLUMN service_requests.updated_at IS 'Timestamp when the ticket attributes were last modified';
 
@@ -214,6 +236,12 @@ CREATE INDEX IF NOT EXISTS idx_service_requests_status
 CREATE INDEX IF NOT EXISTS idx_service_requests_priority
     ON service_requests(priority);
 
+CREATE INDEX IF NOT EXISTS idx_service_requests_impact
+    ON service_requests(impact);
+
+CREATE INDEX IF NOT EXISTS idx_service_requests_urgency
+    ON service_requests(urgency);
+
 -- Accelerates SLA queries and sorting by upcoming/overdue deadlines (includes NULL due dates)
 CREATE INDEX IF NOT EXISTS idx_service_requests_due_date
     ON service_requests(due_date);
@@ -225,6 +253,10 @@ CREATE INDEX IF NOT EXISTS idx_service_requests_customer_status
 -- Composite index for dashboard queue ordering by status and priority
 CREATE INDEX IF NOT EXISTS idx_service_requests_status_priority
     ON service_requests(status, priority);
+
+-- Accelerates technician assignment queries and queues
+CREATE INDEX IF NOT EXISTS idx_service_requests_technician_id
+    ON service_requests(technician_id);
 
 -- Service History Indexes
 -- Accelerates retrieval of the complete activity timeline for any given ticket
@@ -238,3 +270,12 @@ CREATE INDEX IF NOT EXISTS idx_service_history_changed_at
 -- Technicians Indexes
 CREATE INDEX IF NOT EXISTS idx_technicians_name
     ON technicians(name);
+
+-- ==============================================================================
+-- 7. Seed Data: Default Certified Technicians
+-- ==============================================================================
+INSERT INTO technicians (name, email, phone) VALUES
+    ('Alex Rivera', 'alex.rivera@servicedesk.com', '+1-555-0142'),
+    ('Sarah Chen', 'sarah.chen@servicedesk.com', '+1-555-0188'),
+    ('Marcus Vance', 'marcus.vance@servicedesk.com', '+1-555-0193')
+ON CONFLICT (email) DO NOTHING;

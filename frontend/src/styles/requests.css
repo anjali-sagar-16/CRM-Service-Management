@@ -240,6 +240,7 @@
 .th-req-id { width: 85px; }
 .th-req-title { min-width: 220px; }
 .th-req-customer { min-width: 175px; }
+.th-req-tech { width: 145px; }
 .th-req-status { width: 130px; }
 .th-req-priority { width: 120px; }
 .th-req-due { width: 155px; }
@@ -300,6 +301,34 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+}
+
+/* Assigned Technician Cell & Badge */
+.td-req-tech {
+  white-space: nowrap;
+}
+
+.req-tech-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.req-tech-name {
+  font-weight: 600;
+  font-size: 0.825rem;
+  color: var(--text-main);
+}
+
+.tech-unassigned-badge {
+  display: inline-block;
+  font-size: 0.725rem;
+  font-weight: 600;
+  color: #94a3b8;
+  background-color: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-sm);
 }
 
 /* Status Badges */
@@ -377,6 +406,58 @@
   color: var(--priority-critical-text);
   border: 1px solid var(--priority-critical-border);
   font-weight: 800;
+}
+
+/* Priority Cell with Impact & Urgency Subtitle */
+.req-priority-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.priority-matrix-meta {
+  font-size: 0.675rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 0.1rem 0.35rem;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+/* Modal Calculated Priority Readonly Display */
+.auto-tag {
+  font-size: 0.675rem;
+  font-weight: 700;
+  color: var(--accent-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-left: 0.25rem;
+}
+
+.input-wrapper--priority-display {
+  background-color: #f8fafc;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.75rem;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+}
+
+.calculated-priority-display {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.priority-calc-formula {
+  font-size: 0.775rem;
+  color: var(--text-muted);
+  font-weight: 500;
 }
 
 /* Overdue Badges */

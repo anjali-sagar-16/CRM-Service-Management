@@ -22,7 +22,7 @@ This project delivers a unified, responsive enterprise CRM and service ticketing
 
 ### Operational Dashboard Overview
 - **Core KPI Metric Cards:** Real-time counters for Total Registered Customers, Total Service Requests, Pending Triage, In Active Resolution, Closed & Resolved, and Overdue Requests.
-- **Operational Hero Banner:** Displays overall resolution rate (`%` resolved) and live overdue ticket counts with active deadline tracking.
+- **Operational Hero Banner:** Displays overall resolution rate (`%` resolved), live overdue ticket counts, and dedicated counters for Critical Priority and High Priority tickets.
 - **Priority & Urgency Workload Distribution:** Visual breakdown of ticket volume across four priority tiers (Critical, High, Medium, Low) with proportionate progress bars.
 - **Lifecycle Pipeline Status:** Visual tracking across three primary stages: Triage & Pending, Active Investigation, and Closed & Verified.
 - **Direct Module Navigation:** One-click shortcuts to the Service Request queue and Customer directory.
@@ -38,14 +38,31 @@ This project delivers a unified, responsive enterprise CRM and service ticketing
 - **Safe Customer Deletion:** Enforces PostgreSQL foreign-key restrictions (`ON DELETE RESTRICT`). Deletion attempts for customers with associated tickets are rejected with HTTP 400 and an informative error message.
 
 ### Service Request Management (Full CRUD & Tracking)
-- **Ticket Queue Table:** Comprehensive view showing Request ID, Title, Customer Context (Name & Organisation), Status Badge, Priority Badge, Due Date, Overdue Indicator, and Action controls.
+- **Ticket Queue Table:** Comprehensive view showing Request ID, Title, Customer Context (Name & Organisation), Assigned Technician, Status Badge, Priority Badge (with Impact & Urgency tags), Due Date, Overdue Indicator, and Action controls.
 - **5-Metric Interactive Summary Bar:** Clickable metric cards (Total, Pending, In Progress, Completed, Overdue) that filter the table queue.
-- **Multi-Criteria Filtering:** Simultaneous filtering by Status (`Pending`, `In Progress`, `Completed`), Priority (`Low`, `Medium`, `High`, `Critical`), Timeline (`Overdue Only`, `On Schedule`), and text search.
-- **Create Service Request:** Modal form with dynamic customer selection from live database records, title, description, priority selection, and optional target due date. Defaults to `Pending` status.
-- **Update Service Request:** Modal allowing updates to title, description, priority, due date, status, and an optional activity note explaining the change.
-- **Atomic Transactional Audit History:** Changing a ticket's status automatically logs a new entry in `service_history` with the previous status, new status, and activity note within a single PostgreSQL transaction (`BEGIN`/`COMMIT`/`ROLLBACK`).
-- **Chronological History Modal:** Step-marked vertical timeline displaying the full history of a service request in chronological order (`GET /api/service-requests/:id/history`).
+- **Multi-Criteria Filtering:** Simultaneous filtering by Status (`Pending`, `In Progress`, `Completed`), Priority (`Low`, `Medium`, `High`, `Critical`), Impact (`Low`, `Medium`, `High`), Urgency (`Low`, `Medium`, `High`), Assigned Technician (`technician_id` or `unassigned`), Timeline (`Overdue Only`, `On Schedule`), and text search.
+- **Create Service Request:** Modal form with dynamic customer selection from live database records, title, description, impact and urgency matrix selectors, technician assignment, and optional target due date. Defaults to `Pending` status.
+- **Update Service Request:** Modal allowing updates to title, description, impact, urgency, technician assignment, due date, status, and an optional activity note explaining the change.
+- **Atomic Transactional Audit History:** Changing a ticket's status or recalculating priority automatically logs a new entry in `service_history` with the previous status, new status, and activity note within a single PostgreSQL transaction (`BEGIN`/`COMMIT`/`ROLLBACK`).
+- **Chronological History Modal:** Step-marked vertical timeline displaying the full history of a service request in chronological order (`GET /api/service-requests/:id/history`), complete with assigned technician and impact $\times$ urgency context.
 - **Ticket Deletion:** Removes the service request and cleanly cascades deletion to its associated audit records.
+
+### Technician Assignment & Resource Allocation
+- **Technician Directory API:** Dedicated endpoint (`GET /api/technicians`) returning active field technicians.
+- **Assignment on Ticket Creation:** Assign tickets to specific technicians upon creation or leave them unassigned.
+- **Reassignment & Unassignment:** Dynamically reassign tickets to another technician or return them to unassigned status with immediate UI updates.
+- **Referential Integrity (`ON DELETE SET NULL`):** Ensures that if a technician record is removed, tickets remain in the system as unassigned rather than being deleted or causing orphan errors.
+- **Technician Queue Filtering:** Dedicated filter in the ticket table toolbar to view tickets assigned to specific technicians or unassigned tickets.
+
+### Advanced Priority Management (ITIL Impact $\times$ Urgency Matrix)
+- **Automatic Priority Calculation:** Derives ticket priority automatically from Business Impact (`Low`, `Medium`, `High`) and Operational Urgency (`Low`, `Medium`, `High`):
+  - **High Impact + High Urgency** $\rightarrow$ **Critical**
+  - **High Impact + Medium Urgency** / **Medium Impact + High Urgency** $\rightarrow$ **High**
+  - **High Impact + Low Urgency** / **Medium Impact + Medium Urgency** / **Low Impact + High Urgency** $\rightarrow$ **Medium**
+  - **Medium Impact + Low Urgency** / **Low Impact + Medium Urgency** / **Low Impact + Low Urgency** $\rightarrow$ **Low**
+- **Conflict Prevention:** Client and server-side logic automatically overrides conflicting manual priority inputs with the calculated matrix value.
+- **Backward Compatibility:** Legacy payloads supplying only `priority` automatically infer corresponding `impact` and `urgency` defaults.
+- **Audit Logging:** Recalculating priority upon impact/urgency updates automatically records an explanatory entry in `service_history`.
 
 ### Dynamic Overdue Tracking
 - Overdue status is computed dynamically in PostgreSQL using the rule:
@@ -94,7 +111,8 @@ CRM-Service-Management/
 │   │   ├── controllers/
 │   │   │   ├── customer.controller.js      # Customer CRUD & customer ticket history
 │   │   │   ├── dashboard.controller.js     # Aggregate dashboard metrics (FILTER WHERE)
-│   │   │   └── serviceRequest.controller.js# Ticket CRUD, overdue logic, & history transactions
+│   │   │   ├── serviceRequest.controller.js# Ticket CRUD, overdue logic, & history transactions
+│   │   │   └── technician.controller.js    # Technician directory controller
 │   │   ├── middlewares/
 │   │   │   ├── errorHandler.js             # Centralized operational & database error mapping
 │   │   │   └── validate.js                 # Request payload validation middleware
@@ -102,20 +120,24 @@ CRM-Service-Management/
 │   │   │   ├── customer.routes.js          # /api/customers routes
 │   │   │   ├── dashboard.routes.js         # /api/dashboard routes
 │   │   │   ├── health.routes.js            # /api/health health check route
-│   │   │   └── serviceRequest.routes.js    # /api/service-requests routes
+│   │   │   ├── serviceRequest.routes.js    # /api/service-requests routes
+│   │   │   └── technician.routes.js        # /api/technicians routes
 │   │   ├── utils/
 │   │   │   ├── AppError.js                 # Operational error abstraction
-│   │   │   └── asyncHandler.js             # Express async error wrapper
+│   │   │   ├── asyncHandler.js             # Express async error wrapper
+│   │   │   └── priorityCalculator.js       # Impact x Urgency ITIL priority calculation matrix
 │   │   ├── validators/
 │   │   │   ├── customer.validator.js       # Customer input rules & sanitizers
-│   │   │   └── serviceRequest.validator.js # Ticket input rules & sanitizers
+│   │   │   └── serviceRequest.validator.js # Ticket input rules, impact/urgency & technician
 │   │   ├── app.js                          # Express application & middleware assembly
 │   │   └── server.js                       # Server listener on port 5000
 │   ├── tests/
 │   │   ├── verify-foundation.js            # Foundation error handling & health tests
 │   │   ├── verify-customer-api.js          # Customer CRUD, search, pagination, & FK tests
 │   │   ├── verify-service-request-api.js   # Service request CRUD, overdue, & history tests
-│   │   └── verify-dashboard-api.js         # Dashboard aggregation & recalculation tests
+│   │   ├── verify-dashboard-api.js         # Dashboard aggregation & recalculation tests
+│   │   ├── verify-technician-api.js        # Technician directory & assignment tests
+│   │   └── verify-priority-management.js   # 9-combination matrix, override & filter tests
 │   ├── .env.example                        # Backend environment template
 │   ├── .gitignore                          # Backend Git ignore rules
 │   └── package.json                        # Backend dependencies & npm scripts
@@ -150,6 +172,8 @@ CRM-Service-Management/
     │   │   ├── dashboard.css               # Dashboard and analytics styles
     │   │   ├── layout.css                  # Sidebar, header, and shell layout styles
     │   │   └── requests.css                # Service request and history modal styles
+    │   ├── utils/
+    │   │   └── priorityCalculator.js       # Client-side live priority derivation matrix
     │   ├── App.jsx                         # Main application component & navigation routing
     │   ├── index.css                       # Design tokens, color palette, & typography
     │   └── main.jsx                        # React entry point
@@ -169,8 +193,8 @@ The database utilizes PostgreSQL 16 with relational integrity constraints:
 ```mermaid
 erDiagram
     CUSTOMERS ||--o{ SERVICE_REQUESTS : "places (ON DELETE RESTRICT)"
+    TECHNICIANS ||--o{ SERVICE_REQUESTS : "assigned to (ON DELETE SET NULL)"
     SERVICE_REQUESTS ||--o{ SERVICE_HISTORY : "tracks (ON DELETE CASCADE)"
-    TECHNICIANS
 
     CUSTOMERS {
         bigserial id PK
@@ -186,10 +210,13 @@ erDiagram
     SERVICE_REQUESTS {
         bigserial id PK
         bigint customer_id FK
+        bigint technician_id FK
         varchar title
         text description
         varchar status
         varchar priority
+        varchar impact
+        varchar urgency
         timestamptz due_date
         timestamptz created_at
         timestamptz updated_at
@@ -215,10 +242,12 @@ erDiagram
 
 ### Key Constraints & Indexes
 1. **Foreign Key Protection (`customers` $\leftarrow$ `service_requests`):** `ON DELETE RESTRICT` ensures a customer record cannot be deleted if associated tickets exist.
-2. **Cascading History (`service_requests` $\leftarrow$ `service_history`):** `ON DELETE CASCADE` ensures that deleting a ticket cleanly removes its audit trail.
-3. **Partial Unique Index:** `uq_customers_email` enforces uniqueness on `LOWER(email)` where `email IS NOT NULL`, allowing multiple records with `NULL` email while preventing duplicates for provided emails.
-4. **Performance Indexes:** 17 indexes covering foreign keys, status, priority, due date, customer-status composite queries, and history timestamps (`changed_at DESC`).
-5. **Triggers:** Automatic `updated_at` refresh on row updates via `update_updated_at_column()`.
+2. **Technician Foreign Key (`technicians` $\leftarrow$ `service_requests`):** `ON DELETE SET NULL` ensures tickets remain in the system as unassigned if a technician is removed.
+3. **Cascading History (`service_requests` $\leftarrow$ `service_history`):** `ON DELETE CASCADE` ensures that deleting a ticket cleanly removes its audit trail.
+4. **Impact & Urgency Check Constraints:** `chk_service_requests_impact` and `chk_service_requests_urgency` restrict values to `Low`, `Medium`, `High`.
+5. **Partial Unique Index:** `uq_customers_email` enforces uniqueness on `LOWER(email)` where `email IS NOT NULL`, allowing multiple records with `NULL` email while preventing duplicates for provided emails.
+6. **Performance Indexes:** 20 indexes covering foreign keys (`customer_id`, `technician_id`), status, priority, impact, urgency, due date, composite queries (`customer_id, status`, `status, priority`), and history timestamps (`changed_at DESC`).
+7. **Triggers:** Automatic `updated_at` refresh on row updates via `update_updated_at_column()`.
 
 ---
 
@@ -329,18 +358,19 @@ All endpoints return JSON with consistent `{ status: "success" | "fail" | "error
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Live system and PostgreSQL connection health status |
-| `GET` | `/api/dashboard/stats` | Aggregated dashboard KPI metrics, priority counts, and overdue totals |
+| `GET` | `/api/technicians` | Retrieve all registered technicians for assignment |
+| `GET` | `/api/dashboard/stats` | Aggregated dashboard KPI metrics, priority counts, overdue totals, and high/critical priorities |
 | `GET` | `/api/customers` | List customers with search (`?search=`), pagination (`?page=`, `?limit=`) |
 | `GET` | `/api/customers/:id` | Retrieve single customer details |
 | `POST` | `/api/customers` | Register a new customer record |
 | `PUT` | `/api/customers/:id` | Update customer contact profile |
 | `DELETE` | `/api/customers/:id` | Delete customer (rejected with HTTP 400 if active tickets exist) |
 | `GET` | `/api/customers/:id/service-requests` | Retrieve all tickets for a specific customer with optional `?status=` filter |
-| `GET` | `/api/service-requests` | List tickets with filters (`?status=`, `?priority=`, `?overdue=true|false`), search, and pagination |
-| `GET` | `/api/service-requests/:id` | Retrieve single ticket details with joined customer information |
+| `GET` | `/api/service-requests` | List tickets with filters (`?status=`, `?priority=`, `?impact=`, `?urgency=`, `?technician_id=`, `?overdue=true\|false`), search, and pagination |
+| `GET` | `/api/service-requests/:id` | Retrieve single ticket details with joined customer and technician information |
 | `GET` | `/api/service-requests/:id/history` | Retrieve chronological status audit timeline |
-| `POST` | `/api/service-requests` | Create ticket and record initial history entry in an atomic transaction |
-| `PUT` | `/api/service-requests/:id` | Update ticket details and log status change to history in an atomic transaction |
+| `POST` | `/api/service-requests` | Create ticket with impact/urgency priority calculation & technician assignment in an atomic transaction |
+| `PUT` | `/api/service-requests/:id` | Update ticket details, reassign technician, recompute priority, and log status change to history in an atomic transaction |
 | `DELETE` | `/api/service-requests/:id` | Delete ticket and cascade-delete associated history records |
 
 ---
@@ -352,13 +382,15 @@ From the `backend` directory:
 ```bash
 cd backend
 
-# Run all 4 comprehensive verification test suites (266 tests)
+# Run all 6 comprehensive verification test suites (347 tests)
 npm test
 
 # Or run targeted individual test suites:
 npm run test:customers   # Customer CRUD, search, pagination & FK tests (101 tests)
 npm run test:requests    # Ticket CRUD, overdue logic & history tests (104 tests)
 npm run test:dashboard   # Metric aggregations & recalculation tests (37 tests)
+npm run test:technicians # Technician directory & assignment tests (29 tests)
+npm run test:priority    # Priority matrix, calculation, overrides & filter tests (52 tests)
 ```
 
 ### Run Frontend Linter & Production Build

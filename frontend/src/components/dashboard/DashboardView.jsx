@@ -153,6 +153,20 @@ export default function DashboardView({ isRefreshing, setRefreshing, onNavigate 
             <span className="hero-kpi-sub">{completedCount} of {totalRequests} tickets</span>
           </div>
 
+          <div className={`hero-kpi-item ${criticalPriority > 0 ? 'hero-kpi-item--alert' : ''}`}>
+            <span className="hero-kpi-label">Critical Priority</span>
+            <span className="hero-kpi-val">{loading ? '—' : criticalPriority}</span>
+            <span className="hero-kpi-sub">
+              {criticalPriority > 0 ? `${criticalPriority} urgent dispatch required` : 'Queue optimal'}
+            </span>
+          </div>
+
+          <div className="hero-kpi-item">
+            <span className="hero-kpi-label">High Priority</span>
+            <span className="hero-kpi-val">{loading ? '—' : highPriority}</span>
+            <span className="hero-kpi-sub">Active high-tier queue</span>
+          </div>
+
           <div className={`hero-kpi-item ${overdueCount > 0 ? 'hero-kpi-item--alert' : ''}`}>
             <span className="hero-kpi-label">Overdue Requests</span>
             <span className="hero-kpi-val">

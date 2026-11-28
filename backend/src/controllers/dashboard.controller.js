@@ -39,12 +39,16 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
       total_customers: totalCustomers,
       total_service_requests: totalRequests,
       total_overdue: totalOverdue,
+      critical_priority_requests: row.critical ?? 0,
+      high_priority_requests: row.high ?? 0,
       customers: {
         total: totalCustomers,
       },
       service_requests: {
         total: totalRequests,
         overdue: totalOverdue,
+        critical: row.critical ?? 0,
+        high: row.high ?? 0,
         by_status: {
           Pending: row.pending ?? 0,
           'In Progress': row.in_progress ?? 0,

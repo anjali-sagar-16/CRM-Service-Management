@@ -3,6 +3,8 @@ import validate from '../middlewares/validate.js';
 const POSITIVE_INT_REGEX = /^[1-9]\d*$/;
 const ALLOWED_STATUSES = ['Pending', 'In Progress', 'Completed'];
 const ALLOWED_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
+const ALLOWED_IMPACTS = ['Low', 'Medium', 'High'];
+const ALLOWED_URGENCIES = ['Low', 'Medium', 'High'];
 
 /**
  * Validation schema for creating a new service request
@@ -40,11 +42,30 @@ export const validateCreateServiceRequest = validate({
       type: 'string',
       enum: ALLOWED_PRIORITIES,
     },
+    impact: {
+      type: 'string',
+      enum: ALLOWED_IMPACTS,
+    },
+    urgency: {
+      type: 'string',
+      enum: ALLOWED_URGENCIES,
+    },
     due_date: {
       custom: (val) => {
         if (val !== undefined && val !== null && val !== '') {
           if (typeof val !== 'string' || isNaN(Date.parse(val))) {
             return 'due_date must be a valid date string (e.g. YYYY-MM-DD or ISO 8601).';
+          }
+        }
+        return null;
+      },
+    },
+    technician_id: {
+      custom: (val) => {
+        if (val !== undefined && val !== null && val !== '') {
+          const num = Number(val);
+          if (!Number.isInteger(num) || num <= 0) {
+            return 'technician_id must be a positive integer or null.';
           }
         }
         return null;
@@ -84,11 +105,30 @@ export const validateUpdateServiceRequest = validate({
       type: 'string',
       enum: ALLOWED_PRIORITIES,
     },
+    impact: {
+      type: 'string',
+      enum: ALLOWED_IMPACTS,
+    },
+    urgency: {
+      type: 'string',
+      enum: ALLOWED_URGENCIES,
+    },
     due_date: {
       custom: (val) => {
         if (val !== undefined && val !== null && val !== '') {
           if (typeof val !== 'string' || isNaN(Date.parse(val))) {
             return 'due_date must be a valid date string or null.';
+          }
+        }
+        return null;
+      },
+    },
+    technician_id: {
+      custom: (val) => {
+        if (val !== undefined && val !== null && val !== '' && val !== 'unassigned') {
+          const num = Number(val);
+          if (!Number.isInteger(num) || num <= 0) {
+            return 'technician_id must be a positive integer or null.';
           }
         }
         return null;
@@ -131,11 +171,29 @@ export const validateGetServiceRequests = validate({
       pattern: POSITIVE_INT_REGEX,
       patternMessage: 'Query parameter customer_id must be a positive integer.',
     },
+    technician_id: {
+      custom: (val) => {
+        if (val !== undefined && val !== null && val !== '') {
+          if (val === 'unassigned') return null;
+          const num = Number(val);
+          if (!Number.isInteger(num) || num <= 0) {
+            return 'Query parameter technician_id must be a positive integer or "unassigned".';
+          }
+        }
+        return null;
+      },
+    },
     status: {
       enum: ALLOWED_STATUSES,
     },
     priority: {
       enum: ALLOWED_PRIORITIES,
+    },
+    impact: {
+      enum: ALLOWED_IMPACTS,
+    },
+    urgency: {
+      enum: ALLOWED_URGENCIES,
     },
     overdue: {
       enum: ['true', 'false'],

@@ -5,6 +5,7 @@ import healthRoutes from './routes/health.routes.js';
 import customerRoutes from './routes/customer.routes.js';
 import serviceRequestRoutes from './routes/serviceRequest.routes.js';
 import dashboardRoutes from './routes/dashboard.routes.js';
+import technicianRoutes from './routes/technician.routes.js';
 import errorHandler from './middlewares/errorHandler.js';
 
 dotenv.config();
@@ -24,6 +25,7 @@ app.use('/api', healthRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/service-requests', serviceRequestRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/technicians', technicianRoutes);
 
 // 404 Handler for undefined routes
 app.use((req, res) => {

@@ -272,10 +272,15 @@ export const getCustomerServiceRequests = asyncHandler(async (req, res) => {
     SELECT 
       sr.id, 
       sr.customer_id, 
+      sr.technician_id,
+      t.name AS technician_name,
+      t.email AS technician_email,
       sr.title, 
       sr.description, 
       sr.status, 
       sr.priority, 
+      sr.impact,
+      sr.urgency,
       sr.due_date, 
       sr.created_at, 
       sr.updated_at,
@@ -285,6 +290,7 @@ export const getCustomerServiceRequests = asyncHandler(async (req, res) => {
         ELSE false 
       END) AS is_overdue
     FROM service_requests sr
+    LEFT JOIN technicians t ON sr.technician_id = t.id
     ${whereClause}
     ORDER BY sr.created_at DESC, sr.id DESC
     LIMIT $${paramIndex++} OFFSET $${paramIndex++}

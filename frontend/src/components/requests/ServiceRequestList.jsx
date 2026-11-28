@@ -21,7 +21,7 @@ import {
 import ServiceRequestModal from './ServiceRequestModal';
 import DeleteRequestConfirmModal from './DeleteRequestConfirmModal';
 import ServiceHistoryModal from './ServiceHistoryModal';
-import { fetchServiceRequests, fetchDashboardStats } from '../../services/api';
+import { fetchServiceRequests, fetchDashboardStats, fetchTechnicians } from '../../services/api';
 
 function formatDisplayDateTime(isoString) {
   if (!isoString) return '—';
@@ -90,12 +90,37 @@ export default function ServiceRequestList() {
   const [activeSearch, setActiveSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
+  const [impactFilter, setImpactFilter] = useState('');
+  const [urgencyFilter, setUrgencyFilter] = useState('');
   const [overdueFilter, setOverdueFilter] = useState('');
+  const [technicianFilter, setTechnicianFilter] = useState('');
+  const [technicianOptions, setTechnicianOptions] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [summaryStats, setSummaryStats] = useState(null);
+
+  // Load registered technicians for filter dropdown
+  useEffect(() => {
+    let ignore = false;
+    async function loadTechOptions() {
+      try {
+        const data = await fetchTechnicians();
+        if (!ignore) {
+          setTechnicianOptions(data || []);
+        }
+      } catch {
+        if (!ignore) {
+          setTechnicianOptions([]);
+        }
+      }
+    }
+    loadTechOptions();
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   // Load compact real summary metrics
   useEffect(() => {
@@ -149,7 +174,10 @@ export default function ServiceRequestList() {
           search: activeSearch,
           status: statusFilter,
           priority: priorityFilter,
+          impact: impactFilter,
+          urgency: urgencyFilter,
           overdue: overdueFilter,
+          technician_id: technicianFilter,
         });
 
         if (!ignore) {
@@ -178,7 +206,10 @@ export default function ServiceRequestList() {
     activeSearch,
     statusFilter,
     priorityFilter,
+    impactFilter,
+    urgencyFilter,
     overdueFilter,
+    technicianFilter,
     refreshKey,
   ]);
 
@@ -239,12 +270,21 @@ export default function ServiceRequestList() {
     setActiveSearch('');
     setStatusFilter('');
     setPriorityFilter('');
+    setImpactFilter('');
+    setUrgencyFilter('');
     setOverdueFilter('');
+    setTechnicianFilter('');
     setPagination((prev) => ({ ...prev, page: 1 }));
   };
 
   const hasActiveFilters = Boolean(
-    activeSearch || statusFilter || priorityFilter || overdueFilter
+    activeSearch ||
+      statusFilter ||
+      priorityFilter ||
+      impactFilter ||
+      urgencyFilter ||
+      overdueFilter ||
+      technicianFilter
   );
 
   const handlePageChange = (newPage) => {
@@ -562,6 +602,81 @@ export default function ServiceRequestList() {
             </select>
           </div>
 
+          <div className="filter-divider" />
+
+          {/* Technician Filter */}
+          <div className="filter-group">
+            <label htmlFor="filter-technician" className="filter-label">
+              Technician:
+            </label>
+            <select
+              id="filter-technician"
+              className="filter-select"
+              value={technicianFilter}
+              onChange={(e) => {
+                setLoading(true);
+                setTechnicianFilter(e.target.value);
+                setPagination((prev) => ({ ...prev, page: 1 }));
+              }}
+            >
+              <option value="">All Technicians</option>
+              <option value="unassigned">Unassigned Only</option>
+              {technicianOptions.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="filter-divider" />
+
+          {/* Impact Filter */}
+          <div className="filter-group">
+            <label htmlFor="filter-impact" className="filter-label">
+              Impact:
+            </label>
+            <select
+              id="filter-impact"
+              className="filter-select"
+              value={impactFilter}
+              onChange={(e) => {
+                setLoading(true);
+                setImpactFilter(e.target.value);
+                setPagination((prev) => ({ ...prev, page: 1 }));
+              }}
+            >
+              <option value="">All Impacts</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+
+          <div className="filter-divider" />
+
+          {/* Urgency Filter */}
+          <div className="filter-group">
+            <label htmlFor="filter-urgency" className="filter-label">
+              Urgency:
+            </label>
+            <select
+              id="filter-urgency"
+              className="filter-select"
+              value={urgencyFilter}
+              onChange={(e) => {
+                setLoading(true);
+                setUrgencyFilter(e.target.value);
+                setPagination((prev) => ({ ...prev, page: 1 }));
+              }}
+            >
+              <option value="">All Urgencies</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+
           {/* Clear Filters Button */}
           {hasActiveFilters && (
             <button
@@ -605,6 +720,7 @@ export default function ServiceRequestList() {
                 <th scope="col" className="th-req-id">ID</th>
                 <th scope="col" className="th-req-title">Title & Details</th>
                 <th scope="col" className="th-req-customer">Customer</th>
+                <th scope="col" className="th-req-tech">Technician</th>
                 <th scope="col" className="th-req-status">Status</th>
                 <th scope="col" className="th-req-priority">Priority</th>
                 <th scope="col" className="th-req-due">Due Date</th>
@@ -626,6 +742,9 @@ export default function ServiceRequestList() {
                     </td>
                     <td>
                       <div className="skeleton skeleton--text" />
+                    </td>
+                    <td>
+                      <div className="skeleton skeleton--badge" />
                     </td>
                     <td>
                       <div className="skeleton skeleton--badge" />
@@ -679,14 +798,35 @@ export default function ServiceRequestList() {
                       </div>
                     </td>
 
+                    {/* Assigned Technician */}
+                    <td className="td-req-tech">
+                      {sr.technician_name ? (
+                        <div className="req-tech-cell">
+                          <span className="req-tech-name" title={sr.technician_email || ''}>
+                            {sr.technician_name}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="tech-unassigned-badge">Unassigned</span>
+                      )}
+                    </td>
+
                     {/* Status */}
                     <td className="td-req-status">
                       <StatusPill status={sr.status} />
                     </td>
 
-                    {/* Priority */}
+                    {/* Priority & Impact/Urgency Meta */}
                     <td className="td-req-priority">
-                      <PriorityPill priority={sr.priority} />
+                      <div className="req-priority-cell">
+                        <PriorityPill priority={sr.priority} />
+                        <span
+                          className="priority-matrix-meta"
+                          title={`Business Impact: ${sr.impact || 'Medium'} | Operational Urgency: ${sr.urgency || 'Medium'}`}
+                        >
+                          {sr.impact || 'Medium'} &bull; {sr.urgency || 'Medium'}
+                        </span>
+                      </div>
                     </td>
 
                     {/* Due Date */}

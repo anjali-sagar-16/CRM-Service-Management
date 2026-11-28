@@ -45,6 +45,19 @@ export async function fetchDashboardStats() {
 }
 
 /**
+ * Fetch list of all registered technicians
+ *
+ * @returns {Promise<Array>}
+ */
+export async function fetchTechnicians() {
+  const response = await fetch(apiUrl('/api/technicians'), {
+    headers: { 'Accept': 'application/json' },
+  });
+  const json = await handleResponse(response, 'Failed to fetch technician directory');
+  return json.data || [];
+}
+
+/**
  * Fetch paginated list of customers with optional search filter
  *
  * @param {Object} options
@@ -157,7 +170,10 @@ export async function fetchServiceRequests({
   search = '',
   status = '',
   priority = '',
+  impact = '',
+  urgency = '',
   customer_id = '',
+  technician_id = '',
   overdue = '',
 } = {}) {
   const params = new URLSearchParams();
@@ -166,7 +182,10 @@ export async function fetchServiceRequests({
   if (search && search.trim().length > 0) params.append('search', search.trim());
   if (status && status.trim().length > 0) params.append('status', status.trim());
   if (priority && priority.trim().length > 0) params.append('priority', priority.trim());
+  if (impact && impact.trim().length > 0) params.append('impact', impact.trim());
+  if (urgency && urgency.trim().length > 0) params.append('urgency', urgency.trim());
   if (customer_id) params.append('customer_id', customer_id);
+  if (technician_id) params.append('technician_id', technician_id);
   if (overdue !== '' && overdue !== undefined && overdue !== null) {
     params.append('overdue', String(overdue));
   }
