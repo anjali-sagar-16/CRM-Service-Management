@@ -150,7 +150,7 @@ export default function DashboardView({ isRefreshing, setRefreshing, onNavigate 
           <div className="hero-kpi-item">
             <span className="hero-kpi-label">Resolution Rate</span>
             <span className="hero-kpi-val">{loading ? '—' : `${resolutionRate}%`}</span>
-            <span className="hero-kpi-sub">{completedCount} of {totalRequests} tickets</span>
+            <span className="hero-kpi-sub">{completedCount} of {totalRequests} tickets resolved</span>
           </div>
 
           <div className={`hero-kpi-item ${criticalPriority > 0 ? 'hero-kpi-item--alert' : ''}`}>
